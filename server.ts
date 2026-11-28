@@ -15,6 +15,7 @@ import session from 'express-session';
 import { startGrpcServer, stopGrpcServer } from './grpc/server';
 import { backfillPluginIds } from './util/plugin_migrate';
 import { tokenGuard } from './util/token_guard';
+import { accountGuard } from './util/account_status';
 
 const app = express()
 
@@ -96,6 +97,11 @@ app.use(expressjwt(config.jwt).unless({path: routerWhiteList}))
 // 令牌版本校验：账号一旦「下线所有设备 / 吊销 AK」，此前签发的 JWT 立即失效
 app.use(tokenGuard)
 
+// 账号状态闸门：封禁返回 95000001（前端强制跳 /suspended），冻结只拦写操作（95000002）
+// 注意：必须在这里同步注册。路由是 loadRoutes() 里异步 import 之后才 app.use 上去的，
+// 晚于此处的中间件对它们一律生效。
+app.use(accountGuard)
+
 // 请求日志中间件
 app.use((req, res, next) => {
     const db = client.db(config.db_name)
@@ -131,7 +137,9 @@ app.use('/assets', express.static('assets'))
 
 app.get("/v1/user/auth",async  (req, res) => {
     try{
-        res.json({ code: 0, 'msg': 'ok', data: req.auth })
+        // account 是账号状态（active / frozen / banned），供前端显示与判断；
+        // banned 的用户根本走不到这里 —— accountGuard 已经用 95000001 拦在前面了
+        res.json({ code: 0, 'msg': 'ok', data: { ...req.auth, account: req.accountState } })
     }
     catch{
         res.status(401).json({ code: 401, 'msg': 'unauthorized' })

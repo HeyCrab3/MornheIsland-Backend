@@ -395,6 +395,7 @@ router.post("/v1/user/security/mfa/login", async (req, res) => {
       { userId: user._id, userName: user.userName, event: "login", success: true, detail: user.mfaEnabled ? "SSO + 二步验证" : "SSO" },
       req,
     );
+    db.collection("user").updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
     res.json({ code: 0, msg: "登陆成功", data: token });
   } catch (e) {
     log(`登录第二步失败：${e}`, "error", "auth");

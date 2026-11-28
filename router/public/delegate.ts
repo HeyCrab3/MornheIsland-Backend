@@ -15,6 +15,7 @@ import { ObjectId } from "mongodb";
 import { config } from "../../config";
 import { log } from "../../util/log";
 import { authLog } from "../../util/auth_log";
+import { geetestGate } from "../../util/geetest";
 import {
   acceptGrant,
   findGrantByDelegateCode,
@@ -70,6 +71,12 @@ const delegateLoginRouter = router.post("/v1/public/delegate/login", async (req,
     const ip = String((req as any).ip || req.socket?.remoteAddress || "unknown");
     if (!hit(ipHits, ip, IP_LIMIT)) {
       return res.status(429).json({ code: 429, msg: "尝试太频繁，请稍后再试" });
+    }
+
+    // 人机验证：只在配置了 GEETEST_ID/KEY 时才真正校验，否则整段短路
+    const gate = await geetestGate(req.body?.geetest);
+    if (!gate.ok) {
+      return res.status(400).json({ code: 400, msg: gate.msg, needCaptcha: true });
     }
 
     const grant = await findGrantByDelegateCode(db, code);

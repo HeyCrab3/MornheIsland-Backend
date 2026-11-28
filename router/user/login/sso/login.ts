@@ -111,6 +111,8 @@ const ssoAuthRouter = router.post("/v1/user/sso/login", async (req, res) => {
         collection2.updateOne({ ticket: data.ticket }, { $set: { accessToken: token } });
       }
       log(`${userName} 登陆成功 (channel ${loginChannel})`, "info", "auth");
+      // 管理端要显示「最近登录」，光靠 auth_logs 聚合对老数据不友好，顺手落一个字段
+      collection.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
       await authLog(
         db,
         { userId: user._id, userName: user.userName, event: "login", success: true, detail: `SSO channel ${loginChannel}` },
@@ -118,7 +120,7 @@ const ssoAuthRouter = router.post("/v1/user/sso/login", async (req, res) => {
       );
       res.json({ code: 0, msg: "登陆成功", data: token });
     } else {
-      const data1 = { _id: new ObjectId(), userName: userName, passWord: null, tokenVersion: 0 };
+      const data1 = { _id: new ObjectId(), userName: userName, passWord: null, tokenVersion: 0, lastLoginAt: new Date() };
       collection.insertOne(data1);
       const token = jwt.sign(
         { userId: data1._id, userName: data1.userName, admin: false, tv: 0 },

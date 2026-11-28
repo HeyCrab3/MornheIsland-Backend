@@ -87,6 +87,18 @@ export interface ConfigProvider {
     qweather_geo_host?: string,
     /** 可选白名单：填了就只允许这些 LocationID 被看板请求，防止 key 被拿去查任意城市 */
     qweather_locations?: string[],
+    /**
+     * 极验行为验证（GeeTest v4）。用于「子账户密码登录」「代登录码」这类没有 SSO 兜底的入口，
+     * 挡住撞库与刷码。两项都填才启用；留空则 /v1/public/geetest/config 返回 enabled:false，
+     * 前端连脚本都不加载，登录流程行为与未接入时完全一致。
+     * 也可用环境变量覆盖：GEETEST_ID / GEETEST_KEY。
+     */
+    geetest?: {
+        /** 验证码 ID：公开标识，会随 /v1/public/geetest/config 下发到前端 */
+        captcha_id: string,
+        /** 验证码 KEY：只用于服务端 HMAC 签名做二次校验，绝不下发 */
+        captcha_key: string,
+    },
     /** 大模型服务（OCR后处理） */
     llm?: {
         /** 服务地址（API Endpoint） */

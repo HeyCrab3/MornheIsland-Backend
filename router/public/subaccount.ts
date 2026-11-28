@@ -17,6 +17,7 @@ import { ObjectId } from "mongodb";
 import { config } from "../../config";
 import { log } from "../../util/log";
 import { authLog, clientIp } from "../../util/auth_log";
+import { geetestGate } from "../../util/geetest";
 import {
   consumeLoginTicket,
   issueLoginTicket,
@@ -128,6 +129,10 @@ router.post("/v1/public/subaccount/login", async (req, res) => {
     if (!hit(loginHits, login, LOGIN_LIMIT)) {
       return res.json({ code: 429, msg: "这个登录名尝试过于频繁，请稍后再试" });
     }
+
+    // 人机验证：只在配置了 GEETEST_ID/KEY 时才真正校验，否则整段短路
+    const gate = await geetestGate(req.body?.geetest);
+    if (!gate.ok) return res.json({ code: 400, msg: gate.msg, needCaptcha: true });
 
     const user = await findSubAccountByLogin(db, login);
     // 不区分「登录名不存在」和「密码错误」，避免被用来枚举登录名
