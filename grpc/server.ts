@@ -492,12 +492,26 @@ export function sendRestartApp(cuid: string): boolean {
 export const CMD_CUSTOM = {
   /** 插件分发：payload 为 JSON UTF-8 字节 */
   PluginDeliver: 200,
+  /** 主页面布局更新：payload 为 JSON UTF-8 字节，客户端据此拉取 layout.json */
+  LayoutUpdated: 201,
 } as const;
 
 /** 下发插件分发指令（客户端配套插件监听该命令号） */
 export function deliverPlugin(cuid: string, payload: Record<string, unknown>): boolean {
   const buf = Buffer.from(JSON.stringify(payload), "utf-8");
   return pushCommand(cuid, CMD_CUSTOM.PluginDeliver, buf);
+}
+
+/**
+ * 下发「主页面布局已更新」指令。
+ *
+ * 标准集控协议没有组件布局这个数据源，所以走自定义命令：
+ * 客户端插件收到后按 url 拉取 layout.json 并写盘 + 重载组件。
+ * payload 里带 sha256，客户端可据此跳过没变的布局（避免每次重载都闪一下）。
+ */
+export function sendLayoutUpdated(cuid: string, payload: Record<string, unknown>): boolean {
+  const buf = Buffer.from(JSON.stringify(payload), "utf-8");
+  return pushCommand(cuid, CMD_CUSTOM.LayoutUpdated, buf);
 }
 
 export { broadcastCommand, pushCommand };

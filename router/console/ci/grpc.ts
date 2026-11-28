@@ -5,10 +5,12 @@
 import express from "express";
 import { ObjectId } from "mongodb";
 import { listClients, clients, isOnline } from "../../../grpc/clients";
-import { sendNotification, sendDataUpdated, sendRestartApp, isGrpcListening, getGrpcPort, isGrpcTlsEnabled } from "../../../grpc/server";
+import { sendNotification, sendDataUpdated, sendRestartApp, sendLayoutUpdated, isGrpcListening, getGrpcPort, isGrpcTlsEnabled } from "../../../grpc/server";
 import { log } from "../../../util/log";
 import { findClass } from "../../../util/ci_public";
 import { config } from "../../../config";
+import crypto from "crypto";
+import { resolvePublicBase } from "../../../util/public_url";
 
 const router = express.Router();
 
@@ -221,6 +223,74 @@ router.post("/v1/console/ci/grpc/restart", async (req, res) => {
  * 相比基于 IP 的设备追踪，这里用客户端 GUID(cuid) + 班级标识 + MAC 定位设备，
  * 在线状态由命令流连接实时反映。
  */
+/**
+ * POST /v1/console/ci/grpc/layout — 下发「主页面布局已更新」
+ *
+ * 标准集控协议没有组件布局这个数据源，所以走自定义命令 201：
+ * 我们把「去哪个地址拉布局」告诉客户端插件，插件自己下载、写盘、重载组件。
+ * 只发给**这个班级自己的设备**（ci_clients.classId 命中），不按 cuid 全量广播。
+ */
+router.post("/v1/console/ci/grpc/layout", async (req, res) => {
+  const userId = getUserId(req);
+  if (!userId) return res.status(401).json({ code: 401, msg: "请先登录" });
+
+  const classId = String(req.body?.classId || "").trim();
+  if (!ObjectId.isValid(classId)) return res.status(400).json({ code: 400, msg: "classId 无效" });
+
+  const cls = await req.db.collection("ci_classes").findOne({ _id: new ObjectId(classId) });
+  if (!cls) return res.status(404).json({ code: 404, msg: "班级不存在" });
+
+  // 归属校验：本人的班，或被委托的班（只读委托没有 device.control，下面 resolveTargets 还会再拦一次）
+  const granted = await grantedClassIds(req.db, String(userId), DEVICE_CAPS);
+  const isMine = String(cls.userId) === String(userId);
+  if (!isMine && !granted.map(String).includes(classId)) {
+    return res.status(403).json({ code: 403, msg: "无权操作这个班级的设备" });
+  }
+  if (!cls.layoutId) return res.status(400).json({ code: 400, msg: "这个班级还没有绑定主页面布局" });
+
+  const layout = await req.db.collection("ci_layouts").findOne({ _id: new ObjectId(String(cls.layoutId)) });
+  if (!layout) return res.status(404).json({ code: 404, msg: "主页面布局不存在" });
+
+  const base = resolvePublicBase(req, req.body?.baseUrl);
+  const url = `${base}/api/v1/ci/${classId}/layout.json`;
+  const version = layout.version ?? 0;
+  const sha256 = crypto
+    .createHash("sha256")
+    .update(JSON.stringify({ Lines: layout.data?.Lines ?? [] }))
+    .digest("hex");
+
+  const targets = await resolveTargets(req, { ...req.body, all: undefined, schoolId: undefined }, "device.control");
+  if (!targets) return res.status(400).json({ code: 400, msg: "没有可下发的设备" });
+
+  // 再按 classId 收窄：只发给本班设备
+  const devices = await req.db
+    .collection("ci_clients")
+    .find({ cuid: { $in: targets.allowed }, classId: new ObjectId(classId) })
+    .project({ cuid: 1 })
+    .toArray();
+  const allowed = new Set(devices.map((d: any) => String(d.cuid)));
+
+  let sent = 0;
+  const failed: string[] = [];
+  const offline: string[] = [];
+  for (const c of targets.allowed) {
+    if (!allowed.has(c)) continue;
+    if (!isOnline(c)) {
+      offline.push(c);
+      continue;
+    }
+    if (sendLayoutUpdated(c, { url, sha256, version, classId })) sent++;
+    else failed.push(c);
+  }
+
+  log(
+    `[grpc] 用户 ${userId} 向班级 ${cls.name || classId} 下发主页面布局 v${version}：成功 ${sent}，离线 ${offline.length}，失败 ${failed.length}`,
+    "info",
+    "grpc",
+  );
+  res.json({ code: 0, msg: "ok", data: { sent, total: allowed.size, offline, failed, url, version } });
+});
+
 router.get("/v1/console/ci/clients", async (req, res) => {
   const userId = getUserId(req);
   if (!userId) return res.status(401).json({ code: 401, msg: "请先登录" });

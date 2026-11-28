@@ -196,6 +196,7 @@ export const BASELINE_COLLECTIONS = [
   "ci_subjects",
   "ci_settings",
   "ci_policies",
+  "ci_layouts",
 ];
 
 /**

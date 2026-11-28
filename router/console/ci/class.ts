@@ -37,7 +37,7 @@ router.post("/v1/console/ci/class", async (req, res) => {
     if (!userId) return res.status(401).json({ code: 401, msg: "请先登录" });
 
     const db = req.db;
-    const { identity, name, orgName, classplanId, timelayoutId, subjectsId, settingsId, policyId, schoolId } = req.body;
+    const { identity, name, orgName, classplanId, timelayoutId, subjectsId, settingsId, policyId, layoutId, schoolId } = req.body;
     if (!name) {
       return res.status(400).json({ code: 400, msg: "name 为必填项" });
     }
@@ -47,7 +47,7 @@ router.post("/v1/console/ci/class", async (req, res) => {
 
     const scope = await scopeOf(req);
     if (!scope) return res.status(401).json({ code: 401, msg: "请先登录" });
-    const refs = await validateResourceReferences(db, scope, { classplanId, timelayoutId, subjectsId, settingsId, policyId });
+    const refs = await validateResourceReferences(db, scope, { classplanId, timelayoutId, subjectsId, settingsId, policyId, layoutId });
     if (!refs.ok) return res.status(refs.status).json({ code: refs.status, msg: refs.msg });
 
     const toRef = (id: string | undefined) => (id ? new ObjectId(id) : null);
@@ -63,6 +63,7 @@ router.post("/v1/console/ci/class", async (req, res) => {
       subjectsId: toRef(subjectsId),
       settingsId: toRef(settingsId),
       policyId: toRef(policyId),
+      layoutId: toRef(layoutId),
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -125,13 +126,14 @@ router.get("/v1/console/ci/class/list", async (req, res) => {
  * 填充班级关联的资源名称和版本号（用于详情展示）。
  */
 async function populateResources(db: any, cls: any) {
-  const refFields = ["classplanId", "timelayoutId", "subjectsId", "settingsId", "policyId"];
+  const refFields = ["classplanId", "timelayoutId", "subjectsId", "settingsId", "policyId", "layoutId"];
   const collMap: Record<string, string> = {
     classplanId: "ci_classplans",
     timelayoutId: "ci_timelayouts",
     subjectsId: "ci_subjects",
     settingsId: "ci_settings",
     policyId: "ci_policies",
+    layoutId: "ci_layouts",
   };
 
   const populated: any = { ...cls };
@@ -186,7 +188,7 @@ router.put("/v1/console/ci/class/:id", async (req, res) => {
     if (!userId) return res.status(401).json({ code: 401, msg: "请先登录" });
 
     const db = req.db;
-    const { name, orgName, classplanId, timelayoutId, subjectsId, settingsId, policyId, schoolId } = req.body;
+    const { name, orgName, classplanId, timelayoutId, subjectsId, settingsId, policyId, layoutId, schoolId } = req.body;
     const toRef = (id: string | undefined) => (id === undefined ? undefined : id ? new ObjectId(id) : null);
 
     const school = await resolveSchoolId(db, userId, schoolId);
@@ -195,7 +197,7 @@ router.put("/v1/console/ci/class/:id", async (req, res) => {
     const set: any = { updatedAt: new Date() };
     const scope = await scopeOf(req);
     if (!scope) return res.status(401).json({ code: 401, msg: "请先登录" });
-    const refs = await validateResourceReferences(db, scope, { classplanId, timelayoutId, subjectsId, settingsId, policyId });
+    const refs = await validateResourceReferences(db, scope, { classplanId, timelayoutId, subjectsId, settingsId, policyId, layoutId });
     if (!refs.ok) return res.status(refs.status).json({ code: refs.status, msg: refs.msg });
     if (name !== undefined) set.name = name;
     if (orgName !== undefined) set.orgName = orgName;
@@ -204,6 +206,7 @@ router.put("/v1/console/ci/class/:id", async (req, res) => {
     if (subjectsId !== undefined) set.subjectsId = toRef(subjectsId);
     if (settingsId !== undefined) set.settingsId = toRef(settingsId);
     if (policyId !== undefined) set.policyId = toRef(policyId);
+    if (layoutId !== undefined) set.layoutId = toRef(layoutId);
 
     const unset: any = {};
     if (school.value === null) unset.schoolId = "";      // 传空 = 移出学校

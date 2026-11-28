@@ -1,0 +1,7 @@
+# 提取器的中间产物与构建产物，不要进仓库
+work/
+sce/bin/
+sce/obj/
+axd/bin/
+axd/obj/
+__pycache__/

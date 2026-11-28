@@ -13,6 +13,7 @@ import { log } from "./log";
 import { mySchoolIds, getSchoolRole } from "./school";
 import { normalizeClassPlanData, normalizeTimeLayoutData } from "./ci_data";
 import { snapshotDoc } from "./ci_snapshot";
+import { checkReauth, rejectReauth } from "./reauth";
 import {
   activeGrantsReceived,
   grantCoversResource,
@@ -40,8 +41,55 @@ function sanitizeResourceData(collection: string, data: any): any {
     if (r.fixed) {
       log(`[ci] 时间表数据里修正了 ${r.fixed} 处 Guid 为 null 的字段`, "warn", "auth");
     }
+  } else if (collection === "ci_layouts") {
+    const r = normalizeLayoutData(data);
+    if (r.fixed) {
+      log(`[ci] 主页面布局里修正/丢弃了 ${r.fixed} 处非法结构（否则客户端会加载失败）`, "warn", "auth");
+    }
   }
   return data;
+}
+
+/**
+ * 主页面布局（Config/ComponentLayouts/*.json）的结构兜底。
+ *
+ * 只处理会让客户端「整份布局加载失败」的硬伤：
+ *  - `Lines` 必须存在且是数组（否则 ComponentProfile 反序列化出来是空的，主界面会空白）
+ *  - 每个 line 的 `Children` 必须是数组
+ *  - 每个 child 必须有非空字符串 `Id`（组件 GUID）；没有 Id 的项客户端无法解析
+ * 未知的组件 GUID 是安全的（客户端只会跳过它），所以这里**不检查 Id 是否有效**。
+ */
+function normalizeLayoutData(data: any): { fixed: number } {
+  let fixed = 0;
+  if (!Array.isArray(data.Lines)) {
+    data.Lines = [];
+    fixed++;
+  }
+  const lines: any[] = [];
+  for (const rawLine of data.Lines) {
+    if (!rawLine || typeof rawLine !== "object") {
+      fixed++;
+      continue;
+    }
+    if (!Array.isArray(rawLine.Children)) {
+      rawLine.Children = [];
+      fixed++;
+    }
+    const children: any[] = [];
+    for (const rawChild of rawLine.Children) {
+      const id = rawChild && typeof rawChild.Id === "string" ? rawChild.Id.trim() : "";
+      if (!id) {
+        fixed++;
+        continue;
+      }
+      if (rawChild.Settings === undefined) rawChild.Settings = null;
+      children.push(rawChild);
+    }
+    rawLine.Children = children;
+    lines.push(rawLine);
+  }
+  data.Lines = lines;
+  return { fixed };
 }
 
 const RESOURCE_LABELS: Record<string, string> = {
@@ -50,6 +98,7 @@ const RESOURCE_LABELS: Record<string, string> = {
   ci_subjects: "科目",
   ci_settings: "设置",
   ci_policies: "策略",
+  ci_layouts: "主页面布局",
 };
 
 /** collection → ci_classes 中的引用字段名 */
@@ -59,6 +108,7 @@ const CLASS_REF_FIELD: Record<string, string> = {
   ci_subjects: "subjectsId",
   ci_settings: "settingsId",
   ci_policies: "policyId",
+  ci_layouts: "layoutId",
 };
 
 function getUserId(req: any): ObjectId | null {
@@ -596,6 +646,14 @@ export async function remove(req: any, res: any, collection: string) {
         data: { usedBy: usedByCp },
       });
     }
+  }
+
+  // 破坏性且用户感知为「东西没了」→ 要求再验证一次。
+  // 放在上面所有 409 拦截之后：先告诉用户"现在还不能删、因为谁在用"，
+  // 而不是让人白过一遍两步验证才发现删不掉。
+  const reauth = checkReauth(req);
+  if (!reauth.ok) {
+    return rejectReauth(res, `删除${label(collection)}前需要先通过两步验证`);
   }
 
   // 删除前存档：删掉的资源不会进 ci_history，只有这里留得住

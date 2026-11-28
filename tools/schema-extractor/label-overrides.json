@@ -1,0 +1,58 @@
+{
+  "_comment": "人工校正的字段中文标签，优先级高于自动提取。键是 settingsType，值是 字段名 → 标签。只写「自动提取错了」或「自动提取不到但客户端界面上确实有明确标题」的字段；不追求全量。",
+  "ClockComponentSettings": {
+    "FlashTimeSeparator": "闪动时间分隔符"
+  },
+  "WeatherComponentSettings": {
+    "ShowMainWeatherInfo": "显示天气信息",
+    "MainWeatherInfoKind": "天气类型/气温",
+    "IsFuzzyLongRainCountdownEnabled": "模糊长时间降雨倒计时精度"
+  },
+  "LessonControlSettings": {
+    "ExtraInfoType": "附加信息类型",
+    "CountdownSeconds": "倒计时秒数",
+    "ScheduleSpacing": "课程表间距",
+    "ShowPlaceholderOnEmptyClassPlan": "空课表时显示占位文字",
+    "PlaceholderTextNoClass": "无课程时的占位文字",
+    "PlaceholderTextAllClassEnded": "全部课程结束时的占位文字",
+    "TomorrowScheduleShowMode": "明日课程显示模式",
+    "HighlightChangedClass": "高亮临时调课",
+    "HideFinishedClass": "隐藏已结束课程",
+    "FadeCompletedClasses": "淡化已完成课程",
+    "IsNonExactCountdownEnabled": "使用模糊倒计时"
+  },
+  "RollingComponentSettings": {
+    "PauseSeconds": "暂停时长",
+    "PauseOnRule": "按规则定时暂停",
+    "PauseRule": "暂停规则",
+    "StopOnRule": "按规则停止滚动",
+    "StopRule": "停止规则",
+    "Children": "子组件"
+  },
+  "SlideComponentSettings": {
+    "SlideSeconds": "轮换间隔",
+    "Children": "子组件"
+  },
+  "CountDownComponentSettings": {
+    "CountdownSource": "倒计时来源",
+    "OverTime": "超时时间",
+    "DaysLeft": "剩余天数",
+    "IsCompactModeEnabled": "紧凑模式",
+    "ShowProgress": "显示进度条",
+    "ProgressBarMode": "进度条模式",
+    "IsProgressInverted": "进度条反向",
+    "CustomStringFormat": "自定义格式",
+    "StartTime": "目标时间",
+    "WeekCountdownStartDay": "周倒计时起始日",
+    "IsCustomWeekCountdownStartDayEnabled": "自定义周倒计时起始日",
+    "CycleStartTime": "循环开始时间",
+    "CycleBeforeDuration": "循环前时长",
+    "CycleDuration": "循环时长",
+    "CycleAfterDuration": "循环后时长",
+    "IsCycleCountLimited": "限制循环次数",
+    "CycleCountLimit": "循环次数上限",
+    "IsAdvancedCycleTimingEnabled": "高级循环计时"
+  },
+  "GroupComponentSettings": { "Children": "子组件" },
+  "StackComponentSettings": { "Children": "子组件" }
+}

@@ -28,6 +28,7 @@ const COLLECTION: Record<string, string> = {
   subjects: "ci_subjects",
   settings: "ci_settings",
   policy: "ci_policies",
+  layout: "ci_layouts",
 };
 
 function toOid(v: string): ObjectId | null {
