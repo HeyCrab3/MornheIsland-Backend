@@ -12,6 +12,7 @@
 import express from "express";
 import { ObjectId } from "mongodb";
 import { log } from "../../../util/log";
+import { grantedClassIdsAny } from "../../../util/ci_grant";
 
 const router = express.Router();
 
@@ -22,12 +23,19 @@ router.get("/v1/console/ci/has-devices", async (req, res) => {
 
     const db = req.db;
 
-    // 查用户的所有班级
-    const classes = await db
+    // 查账号能看到的班级（自己的 + 受托的）
+    // （2026-12-06 00:04）原来只查 { userId }，子账号永远判成「没有设备」，
+    // 首页快速上手会一直提示去接一台，与实际不符。
+    const ownedIds = await db
       .collection("ci_classes")
       .find({ userId: new ObjectId(String(userId)) })
       .project({ _id: 1 })
       .toArray();
+    const grantedIds = await grantedClassIdsAny(db, new ObjectId(String(userId)));
+    const idSet = new Map<string, any>();
+    for (const c of ownedIds) idSet.set(String(c._id), c._id);
+    for (const gid of grantedIds) idSet.set(String(gid), gid);
+    const classes = [...idSet.values()].map((_id) => ({ _id }));
 
     if (classes.length === 0) {
       return res.json({ code: 0, msg: "ok", data: { hasDevices: false, count: 0 } });

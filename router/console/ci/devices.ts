@@ -3,6 +3,7 @@ import { log } from "../../../util/log";
 import { ObjectId } from "mongodb";
 import { isOnline } from "../../../grpc/clients";
 import { safeClientIdentities } from "../../../util/ci_public";
+import { grantedClassIdsAny } from "../../../util/ci_grant";
 
 const router = express.Router();
 
@@ -16,13 +17,28 @@ const STATIC_PATHS = (id: string) => [
   `/v1/ci/${id}/policy.json`,
 ];
 
-/** 取当前用户的班级（用于匹配设备） */
+/** 取当前账号能看到的班级（自己的 + 别人委托给我的） */
 async function loadClasses(db: any, userId: ObjectId) {
-  return db
+  const owned = await db
     .collection("ci_classes")
     .find({ userId })
     .project({ _id: 1, name: 1, identity: 1 })
     .toArray();
+
+  // （2026-12-06 00:02）子账号 / 受托人名下没有班级，班级来自委托授权。
+  // 以前这里只查 { userId }，所以子账号的设备页永远是空的（用户反馈：子账号看不到班级在线设备）。
+  // 判定与 class/list 一致：任何能力位都至少给 view，设备命令的范围由 grpc 那边的 DEVICE_CAPS 再收一次。
+  const grantedIds = await grantedClassIdsAny(db, userId);
+  if (!grantedIds.length) return owned;
+
+  const granted = await db
+    .collection("ci_classes")
+    .find({ _id: { $in: grantedIds } })
+    .project({ _id: 1, name: 1, identity: 1 })
+    .toArray();
+
+  const seen = new Set(owned.map((c: any) => String(c._id)));
+  return [...owned, ...granted.filter((c: any) => !seen.has(String(c._id)))];
 }
 
 /**
@@ -91,7 +107,7 @@ router.get("/v1/console/ci/devices", async (req, res) => {
     res.json({
       code: 0,
       msg: "ok",
-      data: devices.map((d) => ({
+      data: devices.map((d: any) => ({
         _id: d.ip,
         lastSeen: d.lastSeen,
         lastPath: d.lastPath,
