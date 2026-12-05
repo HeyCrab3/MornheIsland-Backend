@@ -95,7 +95,36 @@ function toObjectId(s: string) {
  * `/v1/user/auth` 必须放行，否则前端连「我是谁」都问不到，会误判成未登录。
  * 冻结全部凭证属于自救操作，也应该允许。
  */
-const FROZEN_ALLOW = new Set(["/v1/user/auth", "/v1/user/security/revoke-all", "/v1/user/security/overview"]);
+const FROZEN_ALLOW = new Set([
+  "/v1/user/auth",
+  "/v1/user/security/revoke-all",
+  "/v1/user/security/overview",
+  // （2026-12-05）冻结是只读，但「问自己为什么被冻结 / 申诉」必须能写：
+  // 否则冻结算不上只读，而是把人关进一个说不了话的房间
+  "/v1/user/status",
+  "/v1/user/appeals",
+  "/v1/user/appeal",
+]);
+
+/**
+ * 封禁状态下的例外（2026-12-05 补充）。
+ *
+ * 原来封禁是「全拦」——连 `/v1/user/auth` 也返回 95000001。后果是 /suspended
+ * 自己都问不到「我为什么被封、什么时候到期」，只能把用户弹回登录页，而他
+ * 登不进去（令牌没吊销但页面全被拦）。更糟的是后端文案里写着「可以提出上诉」，
+ * 却根本没有申诉入口。
+ *
+ * 这里放开四条：问身份、问状态、看/交申诉、自救吊销全部凭证。
+ * 注意只放开这几条读路径与申诉写入，其它一律继续拦。
+ */
+const BANNED_ALLOW = new Set([
+  "/v1/user/auth",
+  "/v1/user/status",
+  "/v1/user/appeals",
+  "/v1/user/appeal",
+  "/v1/user/security/revoke-all",
+  "/v1/user/security/overview",
+]);
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -108,6 +137,8 @@ export async function accountGuard(req: any, res: any, next: any) {
   req.accountState = state;
 
   if (state.status === "banned") {
+    // 申诉与「我是谁」必须放行，否则被封的人连页面都打不开（见 BANNED_ALLOW）
+    if (BANNED_ALLOW.has(req.path)) return next();
     log(`[account_status] 已封禁账号 ${userId} 访问 ${req.method} ${req.path}`, "warn", "auth");
     return res.json({
       code: CODE_BANNED,
