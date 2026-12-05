@@ -19,6 +19,9 @@ const routerWhiteList = [
   // 曾经漏了这条 —— SSO 返回 needMfa 之后，前端带着票据去验码，
   // 结果被 expressjwt 挡在门外回「请先登录」，开了 2FA 的账号从此登不进来。
   /^\/v1\/user\/security\/mfa\/login$/,
+  // MCP 端点用 Authorization: Bearer mi_…（个人访问令牌），不是登录 JWT。
+  // 走 express-jwt 只会被当成无效令牌挡掉，所以整段放开，由路由自己校验 PAT。
+  /^\/v1\/mcp(\/.*)?$/,
 ];
 
 // 递归扫描路由目录并添加到白名单列表中
