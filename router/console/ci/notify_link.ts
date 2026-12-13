@@ -33,7 +33,10 @@ function toOid(v: any): ObjectId | null {
  * 统一走 util/site_url（配置项 → 环境变量 → 反代头 → 请求头）。
  */
 function buildUrl(req: any, token: string): string {
-  return `${siteBaseUrl(req)}/n/${token}`;
+  // （2026-12-12 18:58）改用静态页 + query，而不是 /n/<token>。
+  // 静态托管对未预渲染的动态路径会 404（再被回退规则带回首页），
+  // 实测线上扫码/打开一律落到控制台首页，就是这个原因。
+  return `${siteBaseUrl(req)}/n?t=${encodeURIComponent(token)}`;
 }
 
 /** 校验班级归属 */
