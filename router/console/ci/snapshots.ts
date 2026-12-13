@@ -29,6 +29,8 @@ const COLLECTION: Record<string, string> = {
   settings: "ci_settings",
   policy: "ci_policies",
   layout: "ci_layouts",
+  // （2026-12-13 17:30）CW2 策略并入策略库后，快照恢复也要能查
+  cw2policy: "ci_cw2_policies",
 };
 
 function toOid(v: string): ObjectId | null {

@@ -16,6 +16,8 @@ const COLLECTION: Record<string, string> = {
   settings: "ci_settings",
   policy: "ci_policies",
   layout: "ci_layouts",
+  // （2026-12-13 17:30）CW2 策略并入策略库后，历史版本与回滚也要能查
+  cw2policy: "ci_cw2_policies",
 };
 
 for (const [type, collection] of Object.entries(COLLECTION)) {

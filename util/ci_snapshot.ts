@@ -189,7 +189,7 @@ export async function getSnapshot(db: any, snapshotId: ObjectId) {
   return db.collection(CI_SNAPSHOTS).findOne({ _id: snapshotId });
 }
 
-/** 五类教学资源 —— 与 util/ci_resource.ts 的 RESOURCE_LABELS 对应 */
+/** 教学资源 —— 与 util/ci_resource.ts 的 RESOURCE_LABELS 对应 */
 export const BASELINE_COLLECTIONS = [
   "ci_classplans",
   "ci_timelayouts",
@@ -197,6 +197,8 @@ export const BASELINE_COLLECTIONS = [
   "ci_settings",
   "ci_policies",
   "ci_layouts",
+  // （2026-12-13 17:36）CW2 策略并入策略库
+  "ci_cw2_policies",
 ];
 
 /**

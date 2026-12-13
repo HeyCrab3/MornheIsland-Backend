@@ -21,6 +21,34 @@ import {
 } from "./ci_grant";
 
 /**
+ * 资源保存成功后的钩子。
+ *
+ * 用途：某个资源被改动后顺带做点别的事（比如课表保存后，自动给有 CW2 设备的
+ * 班级下发一次课表）。放在通用写库路径上而不是各个 router 里，是因为课表既可能
+ * 从资源编辑页保存，也可能被 AI 工具 / 导入流程改，只有这里才不会漏。
+ *
+ * 约定：钩子永不抛错、不阻塞响应，失败只记日志。
+ *（2026-12-13 17:08）新增。
+ */
+type AfterUpdateHook = (db: any, doc: any, userId: any) => Promise<void>;
+const afterUpdateHooks = new Map<string, AfterUpdateHook[]>();
+
+export function onAfterUpdate(collection: string, hook: AfterUpdateHook) {
+  const list = afterUpdateHooks.get(collection) || [];
+  list.push(hook);
+  afterUpdateHooks.set(collection, list);
+}
+
+function runAfterUpdate(collection: string, db: any, doc: any, userId: any) {
+  const hooks = afterUpdateHooks.get(collection) || [];
+  for (const hook of hooks) {
+    Promise.resolve()
+      .then(() => hook(db, doc, userId))
+      .catch((e) => log(`[ci] ${collection} 更新后钩子失败：${e}`, "warn", "auth"));
+  }
+}
+
+/**
  * 资源数据入库前的兜底规范化。
  * 只处理「会让客户端反序列化失败」的硬伤（Guid 字段为 null / 数组元素为 null），
  * 不改其它任何字段 —— 结构上的东西我们不懂语义，一律原样保留。
@@ -46,6 +74,13 @@ function sanitizeResourceData(collection: string, data: any): any {
     if (r.fixed) {
       log(`[ci] 主页面布局里修正/丢弃了 ${r.fixed} 处非法结构（否则客户端会加载失败）`, "warn", "auth");
     }
+  } else if (collection === "ci_cw2_policies") {
+    // （2026-12-13 17:20）CW2 策略的形状兜底：三个字段缺一不可，缺了设备端会当成空策略
+    if (!data.overrides || typeof data.overrides !== "object" || Array.isArray(data.overrides)) {
+      data.overrides = {};
+    }
+    if (!Array.isArray(data.locked_keys)) data.locked_keys = [];
+    if (typeof data.schedule_readonly !== "boolean") data.schedule_readonly = true;
   }
   return data;
 }
@@ -99,6 +134,8 @@ const RESOURCE_LABELS: Record<string, string> = {
   ci_settings: "设置",
   ci_policies: "策略",
   ci_layouts: "主页面布局",
+  // （2026-12-13 17:18）CW2 策略并入策略库：单独一个集合，字段语义和 ClassIsland 策略完全不同
+  ci_cw2_policies: "策略（CW2）",
 };
 
 /** collection → ci_classes 中的引用字段名 */
@@ -109,6 +146,7 @@ const CLASS_REF_FIELD: Record<string, string> = {
   ci_settings: "settingsId",
   ci_policies: "policyId",
   ci_layouts: "layoutId",
+  ci_cw2_policies: "cw2PolicyId",
 };
 
 function getUserId(req: any): ObjectId | null {
@@ -480,6 +518,8 @@ export async function update(req: any, res: any, collection: string) {
     { $set: set },
   );
   log(`[ci] 用户 ${userId} 更新${label(collection)} ${existing.name} → v${nextVersion}`, "info", "auth");
+  // （2026-12-13 17:10）写库成功后再跑钩子（课表 → 自动下发 CW2）
+  runAfterUpdate(collection, req.db, { ...existing, ...set }, userId);
   res.json({ code: 0, msg: "ok", data: { version: nextVersion } });
 }
 

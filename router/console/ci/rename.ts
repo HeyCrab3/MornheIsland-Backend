@@ -20,6 +20,8 @@ const TYPE_MAP: Record<string, { collection: string; label: string }> = {
   timelayout: { collection: "ci_timelayouts", label: "时间表" },
   subjects: { collection: "ci_subjects", label: "课程表" },
   settings: { collection: "ci_settings", label: "设置" },
+  // （2026-12-13 17:40）CW2 策略并入策略库，改名也要走同一套
+  cw2policy: { collection: "ci_cw2_policies", label: "策略（CW2）" },
   policy: { collection: "ci_policies", label: "策略" },
 };
 

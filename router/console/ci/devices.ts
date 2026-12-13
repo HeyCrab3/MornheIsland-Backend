@@ -4,6 +4,7 @@ import { ObjectId } from "mongodb";
 import { isOnline } from "../../../grpc/clients";
 import { safeClientIdentities } from "../../../util/ci_public";
 import { grantedClassIdsAny } from "../../../util/ci_grant";
+import { CC_DEVICES, DEVICE_ONLINE_TIMEOUT_SECONDS } from "../../../util/cw2_central";
 
 const router = express.Router();
 
@@ -189,18 +190,61 @@ router.get("/v1/console/ci/device-overview", async (req, res) => {
     // ── 静态（serverless）──
     const staticDevices = await collectStaticDevices(db, classes);
 
+    /*
+     * （2026-12-12 21:06）Class Widgets 2 设备也并入这张总览。
+     * 它们走完全不同的协议（HTTP 轮询 /api/v1/device/sync），在线判定靠「最近一次 sync
+     * 是否在 DEVICE_ONLINE_TIMEOUT_SECONDS 内」，指令也是另一套（cc_commands），
+     * 所以单独成组、并在每条上标 kind="cw2"，前端据此区分可用的操作。
+     */
+    const classIds = classes.map((c: any) => c._id);
+    const ccDocs = classIds.length
+      ? await db
+          .collection(CC_DEVICES)
+          .find({ classId: { $in: classIds } })
+          .sort({ lastSeen: -1 })
+          .toArray()
+      : [];
+    const ccTimeoutMs = DEVICE_ONLINE_TIMEOUT_SECONDS * 1000;
+    const cc = ccDocs.map((d: any) => {
+      const cls: any = byClassId.get(String(d.classId)) || null;
+      const seen = d.lastSeen ? new Date(d.lastSeen).getTime() : 0;
+      return {
+        mode: "cw2" as const,
+        id: String(d._id),
+        classId: d.classId ? String(d.classId) : "",
+        className: cls?.name || "",
+        name: d.name || "",
+        installationId: d.installationId || "",
+        online: !d.revoked && !!seen && Date.now() - seen < ccTimeoutMs,
+        revoked: !!d.revoked,
+        lastSeen: d.lastSeen,
+        createdAt: d.createdAt,
+        appVersion: d.appVersion || "",
+        pluginVersion: d.pluginVersion || "",
+        platform: d.platform || "",
+        runtimeStatus: d.runtimeStatus || "",
+        runtimeTitle: d.runtimeTitle || "",
+        lastError: d.lastError || "",
+        scheduleRevision: Number(d.scheduleRevision) || 0,
+        policyRevision: Number(d.policyRevision) || 0,
+      };
+    });
+
     res.json({
       code: 0,
       msg: "ok",
       data: {
         grpc,
         static: staticDevices,
+        cc,
         summary: {
           classes: classes.length,
           grpc: grpc.length,
           grpcOnline: grpc.filter((d) => d.online).length,
           static: staticDevices.length,
-          total: grpc.length + staticDevices.length,
+          cc: cc.length,
+          ccOnline: cc.filter((d) => d.online).length,
+          total: grpc.length + staticDevices.length + cc.length,
         },
       },
     });
