@@ -215,6 +215,11 @@ router.post("/v1/console/ci/schools/:id/merge", async (req, res) => {
 
     const now = new Date();
 
+    //（2026-12-19 01:16）看板：合并学校会改变班级的 schoolId（学校层配置随之变化），先记下涉及班级，最后统一推进 revision
+    const boardAffectedClassIds: string[] = (
+      await db.collection("ci_classes").find({ schoolId: { $in: [fromId, intoId] } }).project({ _id: 1 }).toArray()
+    ).map((c: any) => String(c._id));
+
     // 1) 班级
     const classMove = await db
       .collection("ci_classes")
@@ -266,6 +271,12 @@ router.post("/v1/console/ci/schools/:id/merge", async (req, res) => {
       db.collection(CI_SCHOOL_MEMBERS).deleteMany({ schoolId: fromId }),
       db.collection(CI_SCHOOLS).deleteOne({ _id: fromId }),
     ]);
+    try {
+      const { bumpClassRevisions } = await import("../../../util/board_config");
+      await bumpClassRevisions(db, boardAffectedClassIds);
+    } catch (e) {
+      log(`[ci/school_admin/merge] bump board revisions failed: ${e}`, "warn", "board");
+    }
 
     log(
       `[ci/school-admin] 用户 ${userId} 把学校「${from.name}」合并进「${into.name}」：` +

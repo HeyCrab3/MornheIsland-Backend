@@ -4,6 +4,8 @@ import { log } from "../../../util/log";
 import { getSchoolRole } from "../../../util/school";
 import { grantedClassIdsAny } from "../../../util/ci_grant";
 import { scopeOf, validateResourceReferences } from "../../../util/ci_resource";
+//（2026-12-19 01:10）班级挂入/移出学校会影响看板五层配置（学校层），需要推进 revision 让设备重新拉取
+import { bumpClassRevisions } from "../../../util/board_config";
 
 const router = express.Router();
 
@@ -220,6 +222,9 @@ router.put("/v1/console/ci/class/:id", async (req, res) => {
       update,
     );
     if (result.matchedCount === 0) return res.status(404).json({ code: 404, msg: "班级不存在" });
+    if (schoolId !== undefined) {
+      await bumpClassRevisions(db, [String(req.params.id)]);
+    }
     res.json({ code: 0, msg: "ok" });
   } catch (e) {
     log(`[ci/class/update] ${e}`, "error");

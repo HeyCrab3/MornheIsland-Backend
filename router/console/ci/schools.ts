@@ -377,6 +377,13 @@ router.post("/v1/console/ci/schools/upgrade", async (req, res) => {
       { _id: { $in: classIds } },
       { $set: { schoolId: school._id, updatedAt: now } },
     );
+    //（2026-12-19 01:12）班级挂入学校后看板要立刻看到学校层配置
+    try {
+      const { bumpClassRevisions } = await import("../../../util/board_config");
+      await bumpClassRevisions(db, (classIds as any[]).map((x: any) => String(x)));
+    } catch (e) {
+      log(`[ci/schools] bump board revisions failed: ${e}`, "warn", "board");
+    }
 
     // 共享资源提升为学校级 —— 只有能管这所学校的人才允许做
     let adopted = 0;

@@ -22,6 +22,10 @@ const routerWhiteList = [
   // MCP 端点用 Authorization: Bearer mi_…（个人访问令牌），不是登录 JWT。
   // 走 express-jwt 只会被当成无效令牌挡掉，所以整段放开，由路由自己校验 PAT。
   /^\/v1\/mcp(\/.*)?$/,
+  //（2026-12-19 00:12）看板桌面端设备端点：/v1/board/* 用设备令牌（Bearer board token），由路由内 requireBoardDevice 校验，不走 JWT。
+  //  注意：/v1/console/board/*（控制台）故意不在这里 —— 那些走 JWT。
+  /^\/api\/v1\/board\/.*/,
+  /^\/v1\/board\/.*/,
 ];
 
 // 递归扫描路由目录并添加到白名单列表中

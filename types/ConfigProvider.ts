@@ -99,6 +99,23 @@ export interface ConfigProvider {
         /** 验证码 KEY：只用于服务端 HMAC 签名做二次校验，绝不下发 */
         captcha_key: string,
     },
+    /**
+     * 看板桌面端素材（壁纸等）的对象存储：MinIO / S3 兼容（AWS SigV4）。
+     * 桶保持私有，读取走 GET /v1/board/assets/:id → 302 到预签名 URL。
+     * 也可用环境变量覆盖：MINIO_ENDPOINT / MINIO_ACCESS_KEY / MINIO_SECRET_KEY / MINIO_BUCKET / MINIO_PREFIX / MINIO_REGION。
+     */
+    minio?: {
+        /** 带 scheme 的 endpoint，如 https://coss.crabapi.cn */
+        endpoint: string,
+        accessKey: string,
+        secretKey: string,
+        /** 桶名（path-style 访问：{endpoint}/{bucket}/{object}） */
+        bucket: string,
+        /** 对象 key 前缀，如 file/mornheisland_public/（末尾带斜杠） */
+        prefix?: string,
+        /** 签名 region，MinIO 默认 us-east-1 */
+        region?: string,
+    },
     /** 大模型服务（OCR后处理） */
     llm?: {
         /** 服务地址（API Endpoint） */

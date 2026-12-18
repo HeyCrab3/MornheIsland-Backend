@@ -297,6 +297,13 @@ router.post("/v1/console/ci/schools/:id/classes", async (req, res) => {
       { $set: { schoolId: g.schoolId, updatedAt: new Date() } },
     );
     log(`[ci/schools] 用户 ${g.userId} 往学校「${g.school.name}」挂入 ${r.modifiedCount} 个班级`, "info", "auth");
+    //（2026-12-19 01:14）看板：班级挂入学校 → 推进 revision
+    try {
+      const { bumpClassRevisions } = await import("../../../util/board_config");
+      await bumpClassRevisions(req.db, classIds.map((x: any) => String(x)));
+    } catch (e) {
+      log(`[ci/school_overview] bump board revisions failed: ${e}`, "warn", "board");
+    }
     res.json({ code: 0, msg: "ok", data: { linked: r.modifiedCount } });
   } catch (e) {
     log(`[ci/school_overview/classes] ${e}`, "error");
@@ -325,6 +332,13 @@ router.post("/v1/console/ci/schools/:id/unlink", async (req, res) => {
       { $unset: { schoolId: "" }, $set: { updatedAt: new Date() } },
     );
     log(`[ci/schools] 用户 ${g.userId} 把班级「${cls.name || classId}」移出学校「${g.school.name}」`, "info", "auth");
+    //（2026-12-19 01:14）看板：移出学校 → 学校层不再生效，推进 revision
+    try {
+      const { bumpClassRevisions } = await import("../../../util/board_config");
+      await bumpClassRevisions(req.db, [String(classId)]);
+    } catch (e) {
+      log(`[ci/school_overview] bump board revisions failed: ${e}`, "warn", "board");
+    }
     res.json({ code: 0, msg: "ok" });
   } catch (e) {
     log(`[ci/school_overview/unlink] ${e}`, "error");

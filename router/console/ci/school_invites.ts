@@ -243,6 +243,13 @@ router.post("/v1/console/ci/school-invites/:token/accept", async (req, res) => {
           { $set: { schoolId: invite.schoolId, updatedAt: now } },
         );
       linked = r.modifiedCount;
+      //（2026-12-19 01:15）看板：通过邀请挂入学校 → 推进这部分班级的 revision
+      try {
+        const { bumpClassRevisions } = await import("../../../util/board_config");
+        await bumpClassRevisions(db, classIds.map((x: any) => String(x)));
+      } catch (e) {
+        log(`[school-invite] bump board revisions failed: ${e}`, "warn", "board");
+      }
     }
 
     log(

@@ -16,6 +16,8 @@ import { startGrpcServer, stopGrpcServer } from './grpc/server';
 import { backfillPluginIds } from './util/plugin_migrate';
 import { tokenGuard } from './util/token_guard';
 import { accountGuard } from './util/account_status';
+//（2026-12-19 00:10）看板桌面端：启动时建索引
+import { ensureBoardIndexes } from './util/board_identity';
 
 const app = express()
 
@@ -31,6 +33,13 @@ async function connectDB() {
     try {
         await client.connect();
         log('成功连接数据库');
+        //（2026-12-19 00:10）看板设备/配对码/配置/素材索引（幂等，失败不影响启动）
+        try {
+            await ensureBoardIndexes(client.db(config.db_name));
+            log('看板索引已就绪', 'info', 'board');
+        } catch (e) {
+            log(`看板索引创建失败：${e}`, 'error', 'board');
+        }
     } catch (e) {
         log('无法连接数据库，程序将会退出：' + e, 'fatal');
         exit(1);
@@ -104,6 +113,11 @@ app.use(accountGuard)
 
 // 请求日志中间件
 app.use((req, res, next) => {
+    //（2026-12-19 00:10）看板设备高频端点（sync/acks/events）与公开素材不写 request_log，避免 10s 轮询把日志表打爆
+    const boardPath = String(req.path || '').replace(/^\/api(?=\/v1\/)/, '');
+    if (/^\/v1\/board\/(sync|acks|events)(\/|$)/.test(boardPath) || (req.method === 'GET' && /^\/v1\/board\/assets\//.test(boardPath))) {
+        return next();
+    }
     const db = client.db(config.db_name)
     const req_uuid = uuid()
     const collection = db.collection("request_log")
