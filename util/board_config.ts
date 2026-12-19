@@ -20,7 +20,8 @@ export const BOARD_CONFIG_STATE = "board_config_state";
 
 export type BoardLayer = "default" | "school" | "account" | "class" | "device";
 
-export type BoardBgType = "gradient" | "image";
+// （2026-12-19 19:10）新版看板设计稿：增加「必应每日一图」背景，以及日期 / 课表 / 一言 / 版本信息开关和图片版权行。
+export type BoardBgType = "gradient" | "image" | "bing";
 
 export interface BoardLayoutPos {
   x: number;
@@ -35,12 +36,17 @@ export interface BoardConfig {
   showNotice: boolean;
   showSeconds: boolean;
   showHints: boolean;
+  showDate: boolean;
+  showTimetable: boolean;
+  showQuote: boolean;
+  showVersion: boolean;
   warningSpeed: number;
   theme: "light" | "dark";
   textShadow: "auto" | "dark" | "light" | "none";
   scale: number;
   bgType: BoardBgType;
   bgValue: string;
+  bgCredit: string;
   weatherLocation: string;
   weatherLocationName: string;
   notice: string;
@@ -56,12 +62,17 @@ export type BoardConfigLayer = {
   showNotice?: boolean;
   showSeconds?: boolean;
   showHints?: boolean;
+  showDate?: boolean;
+  showTimetable?: boolean;
+  showQuote?: boolean;
+  showVersion?: boolean;
   warningSpeed?: number;
   theme?: "light" | "dark";
   textShadow?: "auto" | "dark" | "light" | "none";
   scale?: number;
   bgType?: BoardBgType;
   bgValue?: string;
+  bgCredit?: string;
   weatherLocation?: string;
   weatherLocationName?: string;
   notice?: string;
@@ -77,12 +88,17 @@ export const BOARD_CONFIG_DEFAULTS: BoardConfig = {
   showNotice: true,
   showSeconds: true,
   showHints: true,
+  showDate: true,
+  showTimetable: true,
+  showQuote: true,
+  showVersion: true,
   warningSpeed: 4,
   theme: "light",
   textShadow: "auto",
   scale: 100,
   bgType: "gradient",
   bgValue: "",
+  bgCredit: "",
   weatherLocation: "",
   weatherLocationName: "",
   notice:
@@ -105,12 +121,17 @@ const SCALAR_KEYS = [
   "showNotice",
   "showSeconds",
   "showHints",
+  "showDate",
+  "showTimetable",
+  "showQuote",
+  "showVersion",
   "warningSpeed",
   "theme",
   "textShadow",
   "scale",
   "bgType",
   "bgValue",
+  "bgCredit",
   "weatherLocation",
   "weatherLocationName",
   "notice",
@@ -222,7 +243,11 @@ export function validateBoardConfigLayer(input: any): string[] {
       case "showWeather":
       case "showNotice":
       case "showSeconds":
-      case "showHints": {
+      case "showHints":
+      case "showDate":
+      case "showTimetable":
+      case "showQuote":
+      case "showVersion": {
         if (typeof v !== "boolean") errors.push(`${key} 必须是布尔值`);
         break;
       }
@@ -245,7 +270,7 @@ export function validateBoardConfigLayer(input: any): string[] {
         break;
       }
       case "bgType": {
-        if (v !== "gradient" && v !== "image") errors.push("bgType 只能是 gradient 或 image");
+        if (v !== "gradient" && v !== "image" && v !== "bing") errors.push("bgType 只能是 gradient、image 或 bing");
         break;
       }
       case "bgValue": {
@@ -253,8 +278,14 @@ export function validateBoardConfigLayer(input: any): string[] {
           errors.push("bgValue 必须是字符串");
           break;
         }
+        if (v.length > 600) {
+          errors.push("bgValue 过长（≤600 字符）");
+          break;
+        }
         // 以本层声明的 bgType 为准；本层没声明（理论上已被成对检查拦下）则按 image 兜底
-        if (input.bgType === "gradient") {
+        if (input.bgType === "bing") {
+          // 必应每日一图不使用 bgValue（允许空串 / 任意 ≤600 字符的说明性文本）
+        } else if (input.bgType === "gradient") {
           if (v !== "" && !isSafeGradient(v)) errors.push("bgValue 不是合法的 CSS 渐变（≤300 字符）");
         } else if (input.bgType === "image") {
           if (v !== "" && !isAllowedBgImageUrl(v)) {
@@ -263,6 +294,10 @@ export function validateBoardConfigLayer(input: any): string[] {
         } else if (!isSafeGradient(v) && !isAllowedBgImageUrl(v)) {
           errors.push("bgValue 格式不合法");
         }
+        break;
+      }
+      case "bgCredit": {
+        if (typeof v !== "string" || v.length > 200) errors.push("bgCredit 必须是 ≤200 字符的字符串");
         break;
       }
       case "weatherLocation": {

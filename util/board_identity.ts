@@ -174,6 +174,10 @@ export async function ensureBoardIndexes(db: any): Promise<void> {
     db.collection("board_configs").createIndex({ scope: 1, targetId: 1 }, { unique: true }),
     db.collection(BOARD_ASSETS).createIndex({ sha256: 1 }, { unique: true }),
     db.collection(BOARD_ASSETS).createIndex({ uploaderId: 1, createdAt: -1 }),
+    // （2026-12-19 17:52）看板扫码通知：通道 key 唯一；通知按 key+_id 游标轮询；7 天后 TTL 清理
+    db.collection("board_notify_channels").createIndex({ key: 1 }, { unique: true }),
+    db.collection("board_notifications").createIndex({ key: 1, _id: 1 }),
+    db.collection("board_notifications").createIndex({ createdAt: 1 }, { expireAfterSeconds: 7 * 24 * 60 * 60 }),
   ];
   const results = await Promise.allSettled(jobs);
   for (const r of results) {

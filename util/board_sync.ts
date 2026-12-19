@@ -34,6 +34,8 @@ export interface BoardSyncPayload {
     classId: string;
     className: string;
     orgName: string;
+    /** 班级代号（ci_classes.identity，老师自己填的「班级标识」）；2026-12-19 新增，看板顶部「班级名称 | 班级代号」用 */
+    classCode: string;
     onlineSince: string | null;
   };
   config: {
@@ -84,6 +86,7 @@ export async function buildBoardSyncPayload(
       classId,
       className: String(cls.name || ""),
       orgName: String(cls.orgName || ""),
+      classCode: String(cls.identity || ""),
       onlineSince: iso(device.onlineSince),
     },
     config: {
